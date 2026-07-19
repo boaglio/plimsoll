@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Launcher for Plimsoll.
+set -euo pipefail
+# Resolve symlinks, then step up out of bin/ to the repo root so the package
+# is importable. Works from any cwd, including via a ~/.local/bin symlink.
+cd "$(dirname "$(dirname "$(readlink -f "$0")")")"
+exec python3 -m plimsoll "$@"
