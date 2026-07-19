@@ -25,14 +25,15 @@ from .qt import (
     QLabel,
     QMainWindow,
     QProgressBar,
-    QPushButton,
     Qt,
+    QTimer,
     QVBoxLayout,
     QWidget,
 )
 
 SPARK = "▁▂▃▄▅▆▇█"
 BASE_PT = 10
+RELOAD_MS = 60_000
 SPARK_HOURS = 12
 
 
@@ -191,9 +192,9 @@ class MainWindow(QMainWindow):
         title.setFont(scaled_font(+2, bold=True))
         header.addWidget(title)
         header.addStretch(1)
-        reload_button = QPushButton("Reload")
-        reload_button.clicked.connect(self.reload)
-        header.addWidget(reload_button)
+        self._updated = QLabel()
+        self._updated.setObjectName("muted")
+        header.addWidget(self._updated)
         root.addLayout(header)
 
         # Limit-bearing windows first: these are the ones that can cut you off.
@@ -233,9 +234,16 @@ class MainWindow(QMainWindow):
         self.reload()
         self.resize(self.sizeHint())
 
+        # Usage is appended to disk as Claude Code runs, so poll rather than
+        # making the user ask for fresh numbers.
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self.reload)
+        self._timer.start(RELOAD_MS)
+
     def reload(self) -> None:
         self._records = loader.load()
         self.refresh()
+        self._updated.setText(f"updated {datetime.now().strftime('%H:%M')}")
 
     def refresh(self) -> None:
         records = self._records
@@ -256,7 +264,7 @@ class MainWindow(QMainWindow):
         if not records:
             self._note.setText(
                 f"No usage data found in {loader.PROJECTS_DIR}. "
-                "Run Claude Code once, then press Reload."
+                "Run Claude Code once; this window refreshes every minute."
             )
 
     def _render_gauges(self, records: list[Record], now: datetime) -> None:
